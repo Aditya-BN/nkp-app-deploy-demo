@@ -1,0 +1,122 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-canary
+  namespace: guestbook
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web-canary
+  template:
+    metadata:
+      labels:
+        app: web-canary
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: install-driver
+          image: python:3.13.18-alpine
+          command: ["pip", "install", "--quiet", "--no-cache-dir", "--no-compile", "--target=/deps", "pg8000==1.31.6"]
+          env:
+            - name: HOME
+              value: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: deps
+              mountPath: /deps
+            - name: tmp
+              mountPath: /tmp
+      containers:
+        - name: web
+          image: python:3.13.18-alpine
+          command: ["python", "/app/app.py"]
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PYTHONPATH
+              value: /deps
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: DB_HOST
+              value: db
+            - name: APP_VERSION
+              value: v2-canary
+            - name: APP_COLOR
+              value: "#D9480F"
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          envFrom:
+            - secretRef:
+                name: db-credentials
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+          volumeMounts:
+            - name: code
+              mountPath: /app
+            - name: deps
+              mountPath: /deps
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: code
+          configMap:
+            name: guestbook-code
+        - name: deps
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-canary
+  namespace: guestbook
+spec:
+  selector:
+    app: web-canary
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: web
+  namespace: guestbook
+spec:
+  hosts:
+    - guestbook.10.12.135.167.nip.io
+  gateways:
+    - guestbook-mesh
+  http:
+    - route:
+        - destination:
+            host: web
+            port:
+              number: 80
+          weight: 80
+        - destination:
+            host: web-canary
+            port:
+              number: 80
+          weight: 20

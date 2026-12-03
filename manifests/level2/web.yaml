@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: guestbook
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      initContainers:
+        - name: install-driver
+          image: python:3.13.18-alpine
+          command: ["pip", "install", "--quiet", "--no-cache-dir", "--target=/deps", "pg8000==1.31.6"]
+          volumeMounts:
+            - name: deps
+              mountPath: /deps
+      containers:
+        - name: web
+          image: python:3.13.18-alpine
+          command: ["python", "/app/app.py"]
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PYTHONPATH
+              value: /deps
+            - name: DB_HOST
+              value: db
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          envFrom:
+            - secretRef:
+                name: db-credentials
+          volumeMounts:
+            - name: code
+              mountPath: /app
+            - name: deps
+              mountPath: /deps
+      volumes:
+        - name: code
+          configMap:
+            name: guestbook-code
+        - name: deps
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: guestbook
+spec:
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 8080

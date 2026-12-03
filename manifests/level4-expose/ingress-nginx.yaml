@@ -1,0 +1,18 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web-nginx
+  namespace: guestbook
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: guestbook.10.12.135.205.nip.io
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80

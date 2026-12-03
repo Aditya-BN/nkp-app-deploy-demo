@@ -1,0 +1,233 @@
+[
+ {
+  "id": "0.1",
+  "title": "Open the project and select the cluster",
+  "seconds": 0,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "0.2",
+  "title": "Check the platform pieces we depend on",
+  "seconds": 1,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "1.1",
+  "title": "Create the namespace and one naked Pod",
+  "seconds": 4,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "1.2",
+  "title": "Write one row into the database",
+  "seconds": 4,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "1.3",
+  "title": "Delete the Pod and see what happens",
+  "seconds": 2,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "1.4",
+  "title": "Recreate it: new IP, empty database",
+  "seconds": 8,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "2.1",
+  "title": "Create the password and config by hand",
+  "seconds": 0,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "2.2",
+  "title": "Deploy the database and the web app",
+  "seconds": 19,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "2.3",
+  "title": "Open the app through a port-forward",
+  "seconds": 4,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "2.4",
+  "title": "Prove how web finds the database",
+  "seconds": 1,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "2.5",
+  "title": "Kill the database Pod: self-healing, but data is gone",
+  "seconds": 12,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "3.1",
+  "title": "Replace the database with a StatefulSet on Nutanix storage",
+  "seconds": 22,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "3.2",
+  "title": "Sign, then kill the database again",
+  "seconds": 21,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "3.3",
+  "title": "Move the database to another node",
+  "seconds": 31,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "3.4",
+  "title": "Remove the temporary node pin",
+  "seconds": 20,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "4.1",
+  "title": "Option A: NodePort",
+  "seconds": 4,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "4.2",
+  "title": "Option B: LoadBalancer with MetalLB (safe version)",
+  "seconds": 7,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "4.3",
+  "title": "Option C: Ingress on NKP Traefik with HTTPS",
+  "seconds": 4,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "4.4",
+  "title": "Option D: Ingress on ingress-nginx",
+  "seconds": 8,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "4.5",
+  "title": "Option E: Istio ingress gateway",
+  "seconds": 6,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "5.1",
+  "title": "Apply the production configuration",
+  "seconds": 73,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "5.2",
+  "title": "Firewall test: a stranger cannot reach the database",
+  "seconds": 10,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "5.3",
+  "title": "Turn on Pod Security for the namespace",
+  "seconds": 0,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "5.4",
+  "title": "Rolling update with traffic running",
+  "seconds": 53,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "5.5",
+  "title": "Roll back with one command",
+  "seconds": 52,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "5.6",
+  "title": "Kill the database while the page is open",
+  "seconds": 18,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "5.7",
+  "title": "Autoscaling under load",
+  "seconds": 370,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "6.1",
+  "title": "Snapshot, simulated disaster, restore",
+  "seconds": 113,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "6.2",
+  "title": "Remove the snapshot properly",
+  "seconds": 11,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "6.3",
+  "title": "Istio canary: 80% old, 20% new",
+  "seconds": 51,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "6.4",
+  "title": "Canary rollback",
+  "seconds": 9,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "6.5",
+  "title": "The same app as one Helm release",
+  "seconds": 147,
+  "ok": true,
+  "rc": 0
+ },
+ {
+  "id": "7.1",
+  "title": "Remove everything",
+  "seconds": 40,
+  "ok": true,
+  "rc": 0
+ }
+]

@@ -1,0 +1,59 @@
+run start 2026-11-23 04:07:16 UTC
+--- pre-check
+10.12.135.171 dev ens3 INCOMPLETE 
+10.12.135.171 silent
+metallb metallb-extra 
+namespace/guestbook created
+secret/db-credentials created
+configmap/guestbook-code created
+configmap/db-schema created
+deployment.apps/db created
+service/db created
+deployment.apps/web created
+service/web created
+Waiting for deployment "db" rollout to finish: 0 of 1 updated replicas are available...
+deployment "db" successfully rolled out
+Waiting for deployment "web" rollout to finish: 0 of 2 updated replicas are available...
+Waiting for deployment "web" rollout to finish: 1 of 2 updated replicas are available...
+deployment "web" successfully rolled out
+created namespace: yes
+ipaddresspool.metallb.io/guestbook-demo created
+l2advertisement.metallb.io/guestbook-demo created
+service/web-lb created
+NAME     TYPE           CLUSTER-IP      EXTERNAL-IP     PORT(S)        AGE
+web-lb   LoadBalancer   10.111.62.211   10.12.135.171   80:30540/TCP   0s
+REASON         MSG
+IPAllocated    Assigned IP ["10.12.135.171"]
+nodeAssigned   announcing from node "workload01-md-0-xbc6q-885gv-jfkwv" with protocol "layer2"
+http://10.12.135.171/healthz -> 200
+http://10.12.135.171/healthz -> 200
+http://10.12.135.171/healthz -> 200
+sign -> 303
+{"pod": "web-9dbd86c8-7bjph", "node": "workload01-md-0-xbc6q-885gv-jfkwv", "version": "v1", "color": "#7855FA", "db_host": "db", "db": "connected", "count": 1, "signatures": [{"name": "MetalLB-Test", "at": "04:
+
+--- ARP
+10.12.135.171 dev ens3 lladdr 50:6b:8d:f9:21:23 DELAY 
+     26 web-9dbd86c8-7bjph
+     14 web-9dbd86c8-7rj4h
+--- other LB IPs unchanged
+crud-produk/crud-frontend-svc 10.12.135.165
+guestbook/web-lb 10.12.135.171
+ilham/demo-wordpress 10.12.135.203
+ingress-nginx/ingress-nginx-controller 10.12.135.205
+istio-helm-gateway-ns/istio-helm-ingressgateway 10.12.135.167
+ntnx-system/ndk-intercom-service 10.12.135.204
+test-apps/de-apps-service 10.12.135.166
+workload01-n2lws-pj5hl/kommander-traefik 10.12.135.202
+10.12.135.202 -> 301
+10.12.135.205 -> 404
+--- cleanup: stop announcing, keep reserved pool
+namespace "guestbook" deleted
+.171 silent after cleanup
+guestbook namespaces: 0
+ipaddresspool.metallb.io/guestbook-demo
+ipaddresspool.metallb.io/metallb
+ipaddresspool.metallb.io/metallb-extra
+l2advertisement.metallb.io/guestbook-demo
+l2advertisement.metallb.io/metallb
+l2advertisement.metallb.io/metallb-extra
+autoAssign=false addresses=["10.12.135.171/32"]

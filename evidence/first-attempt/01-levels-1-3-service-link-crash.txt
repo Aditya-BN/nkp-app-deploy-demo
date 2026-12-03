@@ -1,0 +1,127 @@
+run start 2026-11-22 20:07:40 UTC
+
+### L0 namespace
+namespace/guestbook created
+
+### L1 naked pod
+pod/db-naked created
+pod/db-naked condition met
+pod IP before: 192.168.3.7
+CREATE TABLE
+INSERT 0 1
+ hello
+
+pod "db-naked" deleted from guestbook namespace
+
+### L1 after delete: nothing brings it back
+No resources found in guestbook namespace.
+pod/db-naked created
+pod/db-naked condition met
+pod IP after recreate: 192.168.3.27
+ERROR:  relation "t" does not exist
+LINE 1: SELECT * FROM t;
+pod "db-naked" deleted from guestbook namespace
+
+### L2 config
+secret/db-credentials created
+configmap/guestbook-code created
+configmap/db-schema created
+deployment.apps/db created
+service/db created
+deployment.apps/web created
+service/web created
+Waiting for deployment "db" rollout to finish: 0 of 1 updated replicas are available...
+deployment "db" successfully rolled out
+Waiting for deployment "web" rollout to finish: 0 of 2 updated replicas are available...
+Waiting for deployment "web" rollout to finish: 1 of 2 updated replicas are available...
+deployment "web" successfully rolled out
+NAME                  READY   STATUS    RESTARTS   AGE   IP              NODE                                NOMINATED NODE   READINESS GATES
+db-7dfc9688bd-txxmr   1/1     Running   0          32s   192.168.3.96    workload01-md-0-xbc6q-885gv-tsdmm   <none>           <none>
+web-9dbd86c8-qpx55    1/1     Running   0          32s   192.168.3.3     workload01-md-0-xbc6q-885gv-tsdmm   <none>           <none>
+web-9dbd86c8-tsrtc    1/1     Running   0          32s   192.168.2.246   workload01-md-0-xbc6q-885gv-jfkwv   <none>           <none>
+
+### L2 port-forward + sign
+GET / -> 000
+POST /sign -> 000
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "/usr/lib64/python3.9/json/__init__.py", line 293, in load
+    return loads(fp.read(),
+  File "/usr/lib64/python3.9/json/__init__.py", line 346, in loads
+    return _default_decoder.decode(s)
+  File "/usr/lib64/python3.9/json/decoder.py", line 337, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+  File "/usr/lib64/python3.9/json/decoder.py", line 355, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+
+### L2 service DNS from inside web pod
+db resolves to 10.97.156.219
+db ClusterIP: 10.97.156.219
+db endpoint: 192.168.3.96
+
+### L2 delete db pod (no persistent storage)
+pod "db-7dfc9688bd-txxmr" deleted from guestbook namespace
+Waiting for deployment "db" rollout to finish: 0 of 1 updated replicas are available...
+deployment "db" successfully rolled out
+NAME                  READY   STATUS    RESTARTS   AGE
+db-7dfc9688bd-9vxnx   1/1     Running   0          10s
+/bin/bash: line 56: kill: (2514933) - No such process
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "/usr/lib64/python3.9/json/__init__.py", line 293, in load
+    return loads(fp.read(),
+  File "/usr/lib64/python3.9/json/__init__.py", line 346, in loads
+    return _default_decoder.decode(s)
+  File "/usr/lib64/python3.9/json/decoder.py", line 337, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+  File "/usr/lib64/python3.9/json/decoder.py", line 355, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+
+### L3 swap db to StatefulSet + PVC
+deployment.apps "db" deleted from guestbook namespace
+service/db-headless created
+statefulset.apps/db created
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+NAME        STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS     VOLUMEATTRIBUTESCLASS   AGE
+data-db-0   Bound    pvc-28f9d09a-1091-4f4b-b647-9cc6e06c33df   5Gi        RWO            nutanix-volume   <unset>                 28s
+PV                                         CAP   RECLAIM   SC
+pvc-28f9d09a-1091-4f4b-b647-9cc6e06c33df   5Gi   Delete    nutanix-volume
+NAME   READY   STATUS    RESTARTS   AGE   IP             NODE                                NOMINATED NODE   READINESS GATES
+db-0   1/1     Running   0          29s   192.168.3.14   workload01-md-0-xbc6q-885gv-tsdmm   <none>           <none>
+/bin/bash: line 65: kill: (2515065) - No such process
+POST /sign -> 000
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "/usr/lib64/python3.9/json/__init__.py", line 293, in load
+    return loads(fp.read(),
+  File "/usr/lib64/python3.9/json/__init__.py", line 346, in loads
+    return _default_decoder.decode(s)
+  File "/usr/lib64/python3.9/json/decoder.py", line 337, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+  File "/usr/lib64/python3.9/json/decoder.py", line 355, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+db-0 on workload01-md-0-xbc6q-885gv-tsdmm
+
+### L3 delete db-0, force a different node with a temporary cordon
+(not used)
+pod "db-0" deleted from guestbook namespace
+pod/db-0 condition met
+NAME   READY   STATUS    RESTARTS   AGE   IP              NODE                                NOMINATED NODE   READINESS GATES
+db-0   1/1     Running   0          14s   192.168.3.197   workload01-md-0-xbc6q-885gv-tsdmm   <none>           <none>
+/bin/bash: line 74: kill: (2515280) - No such process
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "/usr/lib64/python3.9/json/__init__.py", line 293, in load
+    return loads(fp.read(),
+  File "/usr/lib64/python3.9/json/__init__.py", line 346, in loads
+    return _default_decoder.decode(s)
+  File "/usr/lib64/python3.9/json/decoder.py", line 337, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+  File "/usr/lib64/python3.9/json/decoder.py", line 355, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+/bin/bash: line 76: kill: (2515456) - No such process

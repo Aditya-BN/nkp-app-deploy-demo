@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web-traefik
+  namespace: guestbook
+  annotations:
+    cert-manager.io/cluster-issuer: kommander-ca
+spec:
+  ingressClassName: kommander-traefik
+  tls:
+    - hosts:
+        - guestbook.10.12.135.202.nip.io
+      secretName: guestbook-tls
+  rules:
+    - host: guestbook.10.12.135.202.nip.io
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80

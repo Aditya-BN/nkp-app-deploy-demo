@@ -1,0 +1,17 @@
+run start 2026-11-22 21:10:13 UTC
+namespace/guestbook created
+persistentvolumeclaim/grow-test created
+pod/grow-test created
+pod/grow-test condition met
+--- before
+/dev/sdf                973.4M     28.0K    957.4M   0% /data
+persistentvolumeclaim/grow-test patched
+PVC capacity 2Gi after ~68s
+--- after
+/dev/sdf                  1.9G     28.0K      1.9G   0% /data
+keep-me
+same Pod, no restart
+grow-test   1/1   Running   0     97s
+namespace "guestbook" deleted
+guestbook namespaces left: 0
+PVs left: 0

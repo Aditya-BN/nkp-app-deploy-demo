@@ -1,0 +1,92 @@
+run start 2026-11-22 20:11:24 UTC
+
+### L0 namespace
+namespace/guestbook created
+
+### L1 naked pod
+pod/db-naked created
+pod/db-naked condition met
+pod IP before: 192.168.3.98
+CREATE TABLE
+INSERT 0 1
+ hello
+
+pod "db-naked" deleted from guestbook namespace
+-- after delete:
+No resources found in guestbook namespace.
+pod/db-naked created
+pod/db-naked condition met
+pod IP after recreate: 192.168.3.176
+ERROR:  relation "t" does not exist
+pod "db-naked" deleted from guestbook namespace
+
+### L2 config
+secret/db-credentials created
+configmap/guestbook-code created
+configmap/db-schema created
+deployment.apps/db created
+service/db created
+deployment.apps/web created
+service/web created
+Waiting for deployment "db" rollout to finish: 0 of 1 updated replicas are available...
+deployment "db" successfully rolled out
+Waiting for deployment "web" rollout to finish: 0 of 2 updated replicas are available...
+Waiting for deployment "web" rollout to finish: 1 of 2 updated replicas are available...
+deployment "web" successfully rolled out
+NAME                  READY   STATUS    RESTARTS   AGE   IP              NODE                                NOMINATED NODE   READINESS GATES
+db-7dfc9688bd-sq4lm   1/1     Running   0          26s   192.168.3.195   workload01-md-0-xbc6q-885gv-tsdmm   <none>           <none>
+web-9dbd86c8-d6wd6    1/1     Running   0          26s   192.168.3.10    workload01-md-0-xbc6q-885gv-tsdmm   <none>           <none>
+web-9dbd86c8-rdzkt    1/1     Running   0          26s   192.168.2.81    workload01-md-0-xbc6q-885gv-jfkwv   <none>           <none>
+GET / -> 200
+POST /sign -> 303
+{'pod': 'web-9dbd86c8-rdzkt', 'node': 'workload01-md-0-xbc6q-885gv-jfkwv', 'db': 'connected', 'count': 1} ['Level2-Alice']
+
+### L2 how web finds db
+db resolves to 10.111.249.163
+db ClusterIP: 10.111.249.163
+db endpoint (pod IP): 192.168.3.195
+
+### L2 delete db pod: no persistent storage
+pod "db-7dfc9688bd-sq4lm" deleted from guestbook namespace
+Waiting for deployment "db" rollout to finish: 0 of 1 updated replicas are available...
+deployment "db" successfully rolled out
+{'pod': 'web-9dbd86c8-rdzkt', 'node': 'workload01-md-0-xbc6q-885gv-jfkwv', 'db': 'connected', 'count': 0} []
+
+### L3 StatefulSet + PVC
+deployment.apps "db" deleted from guestbook namespace
+service/db-headless created
+statefulset.apps/db created
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+NAME        STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS     VOLUMEATTRIBUTESCLASS   AGE
+data-db-0   Bound    pvc-fe14149e-bf51-4ad2-a09a-e0062da29079   5Gi        RWO            nutanix-volume   <unset>                 28s
+PV                                         CAP   RECLAIM   SC
+pvc-fe14149e-bf51-4ad2-a09a-e0062da29079   5Gi   Delete    nutanix-volume
+POST /sign -> 303
+{'pod': 'web-9dbd86c8-rdzkt', 'node': 'workload01-md-0-xbc6q-885gv-jfkwv', 'db': 'connected', 'count': 1} ['Survivor-Level3']
+db-0 on workload01-md-0-xbc6q-885gv-tsdmm
+
+### L3 delete db-0 (same node allowed)
+pod "db-0" deleted from guestbook namespace
+pod/db-0 condition met
+{'pod': 'web-9dbd86c8-rdzkt', 'node': 'workload01-md-0-xbc6q-885gv-jfkwv', 'db': 'connected', 'count': 1} ['Survivor-Level3']
+
+### L3 move db-0 to another node: volume follows
+target node: workload01-md-0-xbc6q-885gv-8m9jx
+statefulset.apps/db patched
+Waiting for partitioned roll out to finish: 0 out of 1 new pods have been updated...
+Waiting for 1 pods to be ready...
+Waiting for 1 pods to be ready...
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+move took 52s
+NAME   READY   STATUS    RESTARTS   AGE   IP             NODE                                NOMINATED NODE   READINESS GATES
+db-0   1/1     Running   0          49s   192.168.1.57   workload01-md-0-xbc6q-885gv-8m9jx   <none>           <none>
+{'pod': 'web-9dbd86c8-rdzkt', 'node': 'workload01-md-0-xbc6q-885gv-jfkwv', 'db': 'connected', 'count': 1} ['Survivor-Level3']
+statefulset.apps/db patched
+Waiting for partitioned roll out to finish: 0 out of 1 new pods have been updated...
+Waiting for 1 pods to be ready...
+Waiting for 1 pods to be ready...
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+{'pod': 'web-9dbd86c8-rdzkt', 'node': 'workload01-md-0-xbc6q-885gv-jfkwv', 'db': 'connected', 'count': 1} ['Survivor-Level3']

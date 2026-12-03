@@ -1,0 +1,155 @@
+run start 2026-11-22 20:19:46 UTC
+
+### Apply production manifests
+statefulset.apps/db configured
+Waiting for partitioned roll out to finish: 0 out of 1 new pods have been updated...
+Waiting for 1 pods to be ready...
+Waiting for 1 pods to be ready...
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+deployment.apps/web configured
+Waiting for deployment "web" rollout to finish: 0 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+deployment "web" successfully rolled out
+poddisruptionbudget.policy/web created
+horizontalpodautoscaler.autoscaling/web created
+networkpolicy.networking.k8s.io/db-allow-web-only created
+NAME                   READY   STATUS    RESTARTS   AGE   IP              NODE                                NOMINATED NODE   READINESS GATES
+db-0                   1/1     Running   0          64s   192.168.3.106   workload01-md-0-xbc6q-885gv-tsdmm   <none>           <none>
+web-74f57c6978-7q5m7   1/1     Running   0          18s   192.168.3.76    workload01-md-0-xbc6q-885gv-tsdmm   <none>           <none>
+web-74f57c6978-w5l8f   1/1     Running   0          37s   192.168.1.152   workload01-md-0-xbc6q-885gv-8m9jx   <none>           <none>
+web-74f57c6978-zcclb   1/1     Running   0          51s   192.168.3.107   workload01-md-0-xbc6q-885gv-tsdmm   <none>           <none>
+{'pod': 'web-74f57c6978-zcclb', 'version': 'v1', 'db': 'connected', 'count': 1}
+
+### Pod Security: enforce restricted
+namespace/guestbook labeled
+Error from server (Forbidden): pods "bad" is forbidden: violates PodSecurity "restricted:latest": privileged (container "bad" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (co
+
+### NetworkPolicy
+stranger pod -> BLOCKED: TimeoutError
+web pod      -> CONNECTED to db:5432
+
+### Zero-downtime rolling update under load
+deployment.apps/web env updated
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+deployment "web" successfully rolled out
+{'pod': 'web-8668f98467-dqlwm', 'version': 'v2', 'db': 'connected', 'count': 1}
+
+### Rollback
+Warning: resource deployments/web was previously managed with 'kubectl apply'. Rolling back will not update the kubectl.kubernetes.io/last-applied-configuration annotation, which may cause unexpected behavior on future 'kubectl apply' operations. Consider using 'kubectl apply' with your previous configuration file instead.
+deployment.apps/web rolled back
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+deployment "web" successfully rolled out
+{'pod': 'web-74f57c6978-hmzdx', 'version': 'v1', 'db': 'connected', 'count': 1}
+requests during update + rollback:
+    577 200
+REVISION  CHANGE-CAUSE
+1         <none>
+3         <none>
+4         <none>
+
+
+### Re-apply with hard topology spread and canary-aware policy
+deployment.apps/web unchanged
+networkpolicy.networking.k8s.io/db-allow-web-only unchanged
+deployment "web" successfully rolled out
+POD                    NODE                                READY
+web-74f57c6978-hmzdx   workload01-md-0-xbc6q-885gv-8m9jx   true
+web-74f57c6978-jpvkm   workload01-md-0-xbc6q-885gv-tsdmm   true
+web-74f57c6978-kgjk6   workload01-md-0-xbc6q-885gv-tsdmm   true
+
+### PodDisruptionBudget: evict two web pods in a row
+NAME   MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+web    2               N/A               1                     2m33s
+evict web-74f57c6978-hmzdx -> {"kind":"Status","apiVersion":"v1","metadata":{},"status":"Success","code":201}
+
+evict web-74f57c6978-jpvkm -> Error from server (TooManyRequests): Cannot evict pod as it would violate the pod's disruption budget.
+
+deployment "web" successfully rolled out
+
+### Database outage seen by the app
+{'pod': 'web-74f57c6978-jpvkm', 'version': 'v1', 'db': 'connected', 'count': 2}
+db delete to reconnected: 16s (offline observed=1)
+{'pod': 'web-74f57c6978-kgjk6', 'version': 'v1', 'db': 'connected', 'count': 2}
+
+### HPA under load
+NAME   REFERENCE        TARGETS              MINPODS   MAXPODS   REPLICAS   AGE
+web    Deployment/web   cpu: <unknown>/70%   3         6         3          3m8s
+pod/load created
+20s targets=<unknown>/70% replicas=3
+40s targets=<unknown>/70% replicas=3
+60s targets=<unknown>/70% replicas=3
+80s targets=<unknown>/70% replicas=3
+100s targets=<unknown>/70% replicas=3
+120s targets=<unknown>/70% replicas=3
+140s targets=<unknown>/70% replicas=3
+160s targets=<unknown>/70% replicas=3
+180s targets=<unknown>/70% replicas=3
+pod "load" deleted from guestbook namespace
+REASON                         MSG
+FailedGetResourceMetric        failed to get cpu utilization: did not receive metrics for targeted pods (pods might be unready)
+FailedComputeMetricsReplicas   invalid metrics (1 invalid out of 1), first error is: failed to get cpu resource metric value: failed to get cpu utiliz
+
+### HPA note: first run stayed <unknown> for 180s on freshly created pods, then reported 340%/70%
+
+### Re-apply with hard topology spread and canary-aware policy
+deployment.apps/web configured
+networkpolicy.networking.k8s.io/db-allow-web-only configured
+error: timed out waiting for the condition
+POD                    NODE                                READY
+web-64768f9f8f-58zfr   workload01-md-0-xbc6q-885gv-tsdmm   true
+web-64768f9f8f-5tb9b   workload01-md-0-xbc6q-885gv-8m9jx   true
+web-64768f9f8f-l5hrb   <none>                              <none>
+web-64768f9f8f-rqh9k   workload01-md-0-xbc6q-885gv-jfkwv   true
+web-74f57c6978-877jt   workload01-md-0-xbc6q-885gv-8m9jx   true
+web-74f57c6978-kgjk6   workload01-md-0-xbc6q-885gv-tsdmm   true
+
+### Why the rollout stalled
+pending: pod/web-64768f9f8f-2dh97
+0/4 nodes are available: 1 node(s) had untolerated taint(s), 3 node(s) didn't match pod topology spread constraints. no new claims to deallocate, preemption: 0/4 nodes are available: 1 Preemption is not helpful for scheduling, 3 No preemption victims found for
+hpa targets=160%/70% replicas=6
+New size: 5; reason: All metrics below target
+New size: 3; reason: All metrics below target
+New size: 6; reason: cpu resource utilization (percentage of request) above target
+
+### Fix: nodeTaintsPolicy Honor
+deployment.apps/web configured
+deployment "web" successfully rolled out
+POD                    NODE                                READY
+web-64768f9f8f-5tb9b   workload01-md-0-xbc6q-885gv-8m9jx   true
+web-67dc7f755d-2dq87   workload01-md-0-xbc6q-885gv-8m9jx   true
+web-67dc7f755d-4qjkq   workload01-md-0-xbc6q-885gv-8m9jx   true
+web-67dc7f755d-4z2vk   workload01-md-0-xbc6q-885gv-jfkwv   true
+web-67dc7f755d-52g9f   workload01-md-0-xbc6q-885gv-jfkwv   true
+web-67dc7f755d-ql5sb   workload01-md-0-xbc6q-885gv-tsdmm   true
+web-67dc7f755d-vnfw7   workload01-md-0-xbc6q-885gv-tsdmm   true
+hpa targets=0%/70% replicas=6

@@ -1,0 +1,312 @@
+full rehearsal start 2026-11-22 20:43:28 UTC
+
+===== 0.1 Open the project and select the cluster [PASS] 0s
+$ cd ~/nkp-operation/app-deploy-demo
+$ export KUBECONFIG=~/nkp-operation/workload01-kubeconfig.conf
+$ kubectl get nodes
+NAME                                STATUS   ROLES           AGE   VERSION
+workload01-lbdx9-k6jpw              Ready    control-plane   43d   v1.35.2
+workload01-md-0-xbc6q-885gv-8m9jx   Ready    <none>          43d   v1.35.2
+workload01-md-0-xbc6q-885gv-jfkwv   Ready    <none>          43d   v1.35.2
+workload01-md-0-xbc6q-885gv-tsdmm   Ready    <none>          43d   v1.35.2
+
+===== 0.2 Check the platform pieces we depend on [PASS] 1s
+$ kubectl get storageclass
+NAME                       PROVISIONER       RECLAIMPOLICY   VOLUMEBINDINGMODE      ALLOWVOLUMEEXPANSION   AGE
+nutanix-cn-rwx             csi.nutanix.com   Delete          WaitForFirstConsumer   true                   51d
+nutanix-files              csi.nutanix.com   Retain          Immediate              true                   108d
+nutanix-volume (default)   csi.nutanix.com   Delete          WaitForFirstConsumer   true                   166d
+test-sc                    csi.nutanix.com   Delete          Immediate              true                   151d
+$ kubectl get ingressclass
+NAME                CONTROLLER                      PARAMETERS   AGE
+kommander-traefik   traefik.io/ingress-controller   <none>       166d
+nginx               k8s.io/ingress-nginx            <none>       164d
+$ kubectl -n metallb-system get ipaddresspools
+NAME            AUTO ASSIGN   AVOID BUGGY IPS   ADDRESSES
+metallb         true          false             ["10.12.135.202-10.12.135.205"]
+metallb-extra   true          false             ["10.12.135.165-10.12.135.170"]
+$ kubectl get ns guestbook --ignore-not-found
+
+===== 1.1 Create the namespace and one naked Pod [PASS] 4s
+$ kubectl apply -f manifests/00-namespace.yaml
+namespace/guestbook created
+$ kubectl apply -f manifests/level1/pod.yaml
+pod/db-naked created
+$ kubectl -n guestbook wait pod/db-naked --for=condition=Ready --timeout=180s
+pod/db-naked condition met
+$ kubectl -n guestbook get pod db-naked -o wide
+NAME       READY   STATUS    RESTARTS   AGE   IP              NODE                                NOMINATED NODE   READINESS GATES
+db-naked   1/1     Running   0          3s    192.168.3.126   workload01-md-0-xbc6q-885gv-tsdmm   <none>           <none>
+
+===== 1.2 Write one row into the database [PASS] 3s
+$ kubectl -n guestbook exec db-naked -- sh -c 'until pg_isready -q -h 127.0.0.1 -U postgres; do sleep 1; done'
+$ kubectl -n guestbook exec db-naked -- psql -U postgres -c "CREATE TABLE t(msg text); INSERT INTO t VALUES ('hello');"
+CREATE TABLE
+INSERT 0 1
+$ kubectl -n guestbook exec db-naked -- psql -U postgres -c "SELECT * FROM t;"
+  msg  
+-------
+ hello
+(1 row)
+
+
+===== 1.3 Delete the Pod and see what happens [PASS] 2s
+$ kubectl -n guestbook delete pod db-naked
+pod "db-naked" deleted from guestbook namespace
+$ kubectl -n guestbook get pods
+No resources found in guestbook namespace.
+
+===== 1.4 Recreate it: new IP, empty database [PASS] 9s
+$ kubectl apply -f manifests/level1/pod.yaml
+pod/db-naked created
+$ kubectl -n guestbook wait pod/db-naked --for=condition=Ready --timeout=120s
+pod/db-naked condition met
+$ kubectl -n guestbook get pod db-naked -o wide
+NAME       READY   STATUS    RESTARTS   AGE   IP            NODE                                NOMINATED NODE   READINESS GATES
+db-naked   1/1     Running   0          3s    192.168.3.2   workload01-md-0-xbc6q-885gv-tsdmm   <none>           <none>
+$ kubectl -n guestbook exec db-naked -- sh -c 'until pg_isready -q -h 127.0.0.1 -U postgres; do sleep 1; done'
+$ kubectl -n guestbook exec db-naked -- psql -U postgres -c "SELECT * FROM t;" || true
+ERROR:  relation "t" does not exist
+LINE 1: SELECT * FROM t;
+                      ^
+command terminated with exit code 1
+$ kubectl -n guestbook delete pod db-naked
+pod "db-naked" deleted from guestbook namespace
+
+===== 2.1 Create the password and config by hand [PASS] 0s
+$ kubectl -n guestbook create secret generic db-credentials --from-literal=POSTGRES_USER=guestbook --from-literal=POSTGRES_DB=guestbook --from-literal=POSTGRES_PASSWORD="$(openssl rand -base64 18)"
+secret/db-credentials created
+$ kubectl -n guestbook create configmap guestbook-code --from-file=app/app.py
+configmap/guestbook-code created
+$ kubectl -n guestbook create configmap db-schema --from-file=app/schema.sql
+configmap/db-schema created
+
+===== 2.2 Deploy the database and the web app [PASS] 27s
+$ kubectl apply -f manifests/level2/db.yaml
+deployment.apps/db created
+service/db created
+$ kubectl apply -f manifests/level2/web.yaml
+deployment.apps/web created
+service/web created
+$ kubectl -n guestbook rollout status deploy/db --timeout=180s
+Waiting for deployment "db" rollout to finish: 0 of 1 updated replicas are available...
+deployment "db" successfully rolled out
+$ kubectl -n guestbook rollout status deploy/web --timeout=240s
+Waiting for deployment "web" rollout to finish: 0 of 2 updated replicas are available...
+Waiting for deployment "web" rollout to finish: 1 of 2 updated replicas are available...
+deployment "web" successfully rolled out
+$ kubectl -n guestbook get pods,svc
+NAME                      READY   STATUS    RESTARTS   AGE
+pod/db-7dfc9688bd-68l46   1/1     Running   0          27s
+pod/web-9dbd86c8-9gpcr    1/1     Running   0          26s
+pod/web-9dbd86c8-wmgtq    1/1     Running   0          26s
+
+NAME          TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)    AGE
+service/db    ClusterIP   10.107.219.160   <none>        5432/TCP   27s
+service/web   ClusterIP   10.97.154.158    <none>        80/TCP     26s
+
+===== 2.3 Open the app through a port-forward [PASS] 4s
+$ curl -s -o /dev/null -w '%{http_code}\n' -d 'name=Alice' localhost:18080/sign
+303
+$ curl -s localhost:18080/api
+{"pod": "web-9dbd86c8-9gpcr", "node": "workload01-md-0-xbc6q-885gv-jfkwv", "version": "v1", "color": "#7855FA", "db_host": "db", "db": "connected", "count": 1, "signatures": [{"name": "Alice", "at": "20:44:18"}]}
+
+===== 2.4 Prove how web finds the database [PASS] 1s
+$ kubectl -n guestbook exec deploy/web -- python -c "import socket; print(socket.gethostbyname('db'))"
+Defaulted container "web" out of: web, install-driver (init)
+10.107.219.160
+$ kubectl -n guestbook get svc db
+NAME   TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)    AGE
+db     ClusterIP   10.107.219.160   <none>        5432/TCP   32s
+$ kubectl -n guestbook get endpointslices -l kubernetes.io/service-name=db
+NAME       ADDRESSTYPE   PORTS   ENDPOINTS       AGE
+db-cpw52   IPv4          5432    192.168.3.254   32s
+
+===== 2.5 Kill the database Pod: self-healing, but data is gone [PASS] 12s
+$ kubectl -n guestbook delete pod -l app=db
+pod "db-7dfc9688bd-68l46" deleted from guestbook namespace
+$ kubectl -n guestbook rollout status deploy/db --timeout=120s
+Waiting for deployment "db" rollout to finish: 0 of 1 updated replicas are available...
+deployment "db" successfully rolled out
+$ sleep 8
+$ curl -s localhost:18080/api
+{"pod": "web-9dbd86c8-9gpcr", "node": "workload01-md-0-xbc6q-885gv-jfkwv", "version": "v1", "color": "#7855FA", "db_host": "db", "db": "connected", "count": 0, "signatures": []}
+
+===== 3.1 Replace the database with a StatefulSet on Nutanix storage [PASS] 24s
+$ kubectl -n guestbook delete deployment db
+deployment.apps "db" deleted from guestbook namespace
+$ kubectl apply -f manifests/level3/db-statefulset.yaml
+service/db-headless created
+statefulset.apps/db created
+$ kubectl -n guestbook rollout status sts/db --timeout=240s
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+$ kubectl -n guestbook get pvc
+NAME        STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS     VOLUMEATTRIBUTESCLASS   AGE
+data-db-0   Bound    pvc-e5f9a6a8-c02d-4094-b2a9-5adde6970c1b   5Gi        RWO            nutanix-volume   <unset>                 23s
+$ kubectl get pv $(kubectl -n guestbook get pvc data-db-0 -o jsonpath='{.spec.volumeName}')
+NAME                                       CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS   CLAIM                 STORAGECLASS     VOLUMEATTRIBUTESCLASS   REASON   AGE
+pvc-e5f9a6a8-c02d-4094-b2a9-5adde6970c1b   5Gi        RWO            Delete           Bound    guestbook/data-db-0   nutanix-volume   <unset>                          18s
+
+===== 3.2 Sign, then kill the database again [PASS] 31s
+$ sleep 5
+$ curl -s -o /dev/null -w '%{http_code}\n' -d 'name=Survivor' localhost:18080/sign
+303
+$ kubectl -n guestbook delete pod db-0
+pod "db-0" deleted from guestbook namespace
+$ kubectl -n guestbook wait pod/db-0 --for=condition=Ready --timeout=180s
+pod/db-0 condition met
+$ sleep 5
+$ curl -s localhost:18080/api
+{"pod": "web-9dbd86c8-9gpcr", "node": "workload01-md-0-xbc6q-885gv-jfkwv", "version": "v1", "color": "#7855FA", "db_host": "db", "db": "connected", "count": 1, "signatures": [{"name": "Survivor", "at": "20:45:00"}]}
+
+===== 3.3 Move the database to another node [PASS] 29s
+$ NODE=$(kubectl -n guestbook get pod db-0 -o jsonpath='{.spec.nodeName}'); echo "now on: $NODE"
+now on: workload01-md-0-xbc6q-885gv-tsdmm
+$ OTHER=$(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' -o name | grep -v "$NODE" | head -1 | cut -d/ -f2); echo "moving to: $OTHER"
+moving to: workload01-md-0-xbc6q-885gv-8m9jx
+$ kubectl -n guestbook patch sts db -p "{\"spec\":{\"template\":{\"spec\":{\"nodeSelector\":{\"kubernetes.io/hostname\":\"$OTHER\"}}}}}"
+statefulset.apps/db patched
+$ kubectl -n guestbook rollout status sts/db --timeout=240s
+Waiting for partitioned roll out to finish: 0 out of 1 new pods have been updated...
+Waiting for 1 pods to be ready...
+Waiting for 1 pods to be ready...
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+$ kubectl -n guestbook get pod db-0 -o wide
+NAME   READY   STATUS    RESTARTS   AGE   IP             NODE                                NOMINATED NODE   READINESS GATES
+db-0   1/1     Running   0          21s   192.168.1.17   workload01-md-0-xbc6q-885gv-8m9jx   <none>           <none>
+$ sleep 5
+$ curl -s localhost:18080/api
+{"pod": "web-9dbd86c8-9gpcr", "node": "workload01-md-0-xbc6q-885gv-jfkwv", "version": "v1", "color": "#7855FA", "db_host": "db", "db": "connected", "count": 1, "signatures": [{"name": "Survivor", "at": "20:45:00"}]}
+
+===== 3.4 Remove the temporary node pin [PASS] 21s
+$ kubectl -n guestbook patch sts db --type=json -p '[{"op":"remove","path":"/spec/template/spec/nodeSelector"}]'
+statefulset.apps/db patched
+$ kubectl -n guestbook rollout status sts/db --timeout=240s
+Waiting for partitioned roll out to finish: 0 out of 1 new pods have been updated...
+Waiting for 1 pods to be ready...
+Waiting for 1 pods to be ready...
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+
+===== 4.1 Option A: NodePort [PASS] 4s
+$ kubectl apply -f manifests/level4-expose/nodeport.yaml
+service/web-nodeport created
+$ sleep 2
+$ curl -s http://10.12.135.126:30080/api
+{"pod": "web-9dbd86c8-wmgtq", "node": "workload01-md-0-xbc6q-885gv-tsdmm", "version": "v1", "color": "#7855FA", "db_host": "db", "db": "connected", "count": 1, "signatures": [{"name": "Survivor", "at": "20:45:00"}]}
+
+===== 4.2 Option B: LoadBalancer with MetalLB (safe version) [PASS] 7s
+$ kubectl apply -f manifests/level4-expose/loadbalancer.yaml
+service/web-lb created
+$ sleep 6
+$ kubectl -n guestbook get svc web-lb
+NAME     TYPE           CLUSTER-IP      EXTERNAL-IP   PORT(S)        AGE
+web-lb   LoadBalancer   10.106.247.10   <pending>     80:31415/TCP   7s
+$ kubectl -n guestbook get events --field-selector involvedObject.name=web-lb -o custom-columns=REASON:.reason,MESSAGE:.message
+REASON             MESSAGE
+AllocationFailed   Failed to allocate IP for "guestbook/web-lb": ["<nil>"] is not allowed in config
+$ kubectl -n guestbook delete svc web-lb
+service "web-lb" deleted from guestbook namespace
+
+===== 4.3 Option C: Ingress on NKP Traefik with HTTPS [PASS] 4s
+$ kubectl apply -f manifests/level4-expose/ingress-traefik.yaml
+ingress.networking.k8s.io/web-traefik created
+$ kubectl -n guestbook wait certificate/guestbook-tls --for=condition=Ready --timeout=90s
+certificate.cert-manager.io/guestbook-tls condition met
+$ sleep 3
+$ kubectl -n guestbook get ingress web-traefik
+NAME          CLASS               HOSTS                            ADDRESS         PORTS     AGE
+web-traefik   kommander-traefik   guestbook.10.12.135.202.nip.io   10.12.135.202   80, 443   3s
+$ curl -sk https://guestbook.10.12.135.202.nip.io/api
+{"pod": "web-9dbd86c8-9gpcr", "node": "workload01-md-0-xbc6q-885gv-jfkwv", "version": "v1", "color": "#7855FA", "db_host": "db", "db": "connected", "count": 1, "signatures": [{"name": "Survivor", "at": "20:45:00"}]}
+
+===== 4.4 Option D: Ingress on ingress-nginx [PASS] 9s
+$ kubectl apply -f manifests/level4-expose/ingress-nginx.yaml
+ingress.networking.k8s.io/web-nginx created
+$ sleep 8
+$ curl -s http://guestbook.10.12.135.205.nip.io/api
+{"pod": "web-9dbd86c8-9gpcr", "node": "workload01-md-0-xbc6q-885gv-jfkwv", "version": "v1", "color": "#7855FA", "db_host": "db", "db": "connected", "count": 1, "signatures": [{"name": "Survivor", "at": "20:45:00"}]}
+
+===== 4.5 Option E: Istio ingress gateway [PASS] 6s
+$ kubectl apply -f manifests/level4-expose/istio.yaml
+gateway.networking.istio.io/guestbook-mesh created
+virtualservice.networking.istio.io/web created
+$ sleep 6
+$ curl -s http://guestbook.10.12.135.167.nip.io/api
+{"pod": "web-9dbd86c8-9gpcr", "node": "workload01-md-0-xbc6q-885gv-jfkwv", "version": "v1", "color": "#7855FA", "db_host": "db", "db": "connected", "count": 1, "signatures": [{"name": "Survivor", "at": "20:45:00"}]}
+
+===== 5.1 Apply the production configuration [PASS] 67s
+$ kubectl apply -f manifests/level5-production/db.yaml
+statefulset.apps/db configured
+$ kubectl -n guestbook rollout status sts/db --timeout=240s
+Waiting for partitioned roll out to finish: 0 out of 1 new pods have been updated...
+Waiting for 1 pods to be ready...
+Waiting for 1 pods to be ready...
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+$ kubectl apply -f manifests/level5-production/web.yaml
+deployment.apps/web configured
+$ kubectl -n guestbook rollout status deploy/web --timeout=300s
+Waiting for deployment "web" rollout to finish: 0 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+deployment "web" successfully rolled out
+$ kubectl apply -f manifests/level5-production/pdb.yaml -f manifests/level5-production/hpa.yaml -f manifests/level5-production/networkpolicy.yaml
+poddisruptionbudget.policy/web created
+horizontalpodautoscaler.autoscaling/web created
+networkpolicy.networking.k8s.io/db-allow-web-only created
+$ sleep 5
+$ kubectl -n guestbook get pods -o wide
+NAME                   READY   STATUS    RESTARTS   AGE   IP              NODE                                NOMINATED NODE   READINESS GATES
+db-0                   1/1     Running   0          64s   192.168.3.10    workload01-md-0-xbc6q-885gv-tsdmm   <none>           <none>
+web-67dc7f755d-4tnth   1/1     Running   0          20s   192.168.1.208   workload01-md-0-xbc6q-885gv-8m9jx   <none>           <none>
+web-67dc7f755d-k2c4d   1/1     Running   0          35s   192.168.2.133   workload01-md-0-xbc6q-885gv-jfkwv   <none>           <none>
+web-67dc7f755d-zl755   1/1     Running   0          49s   192.168.3.67    workload01-md-0-xbc6q-885gv-tsdmm   <none>           <none>
+$ curl -sk https://guestbook.10.12.135.202.nip.io/api
+{"pod": "web-67dc7f755d-zl755", "node": "workload01-md-0-xbc6q-885gv-tsdmm", "version": "v1", "color": "#7855FA", "db_host": "db", "db": "connected", "count": 1, "signatures": [{"name": "Survivor", "at": "20:45:00"}]}
+
+===== 5.2 Firewall test: a stranger cannot reach the database [PASS] 9s
+$ kubectl -n guestbook run stranger --rm -i --restart=Never --image=postgres:17.7-alpine -- pg_isready -h db -t 3 || true
+All commands and output from this session will be recorded in container logs, including credentials and sensitive information passed through the command prompt.
+If you don't see a command prompt, try pressing enter.
+db:5432 - no response
+pod "stranger" deleted from guestbook namespace
+pod guestbook/stranger terminated (Error)
+$ kubectl -n guestbook exec deploy/web -- python -c "import socket; socket.create_connection(('db',5432),3); print('web to db: allowed')"
+Defaulted container "web" out of: web, install-driver (init)
+web to db: allowed
+
+===== 5.3 Turn on Pod Security for the namespace [PASS] 0s
+$ kubectl label ns guestbook pod-security.kubernetes.io/enforce=restricted --overwrite
+namespace/guestbook labeled
+$ kubectl -n guestbook run bad --image=python:3.13.18-alpine --privileged --dry-run=server -- sleep 1 2>&1 | cut -c1-120 || true
+Error from server (Forbidden): pods "bad" is forbidden: violates PodSecurity "restricted:latest": privileged (container 
+
+===== 5.4 Rolling update with traffic running [FAIL] 49s
+$ kubectl -n guestbook set env deploy/web -c web APP_VERSION=v2 'APP_COLOR=#0B7285'
+deployment.apps/web env updated
+$ kubectl -n guestbook rollout status deploy/web --timeout=300s
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 2 out of 3 new replicas have been updated...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "web" rollout to finish: 1 old replicas are pending termination...
+deployment "web" successfully rolled out
+$ curl -sk https://guestbook.10.12.135.202.nip.io/api
+{"pod": "web-67dc7f755d-4tnth", "node": "workload01-md-0-xbc6q-885gv-8m9jx", "version": "v1", "color": "#7855FA", "db_host": "db", "db": "connected", "count": 1, "signatures": [{"name": "Survivor", "at": "20:45:00"}]}

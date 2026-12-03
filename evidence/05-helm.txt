@@ -1,0 +1,56 @@
+run start 2026-11-22 20:37:00 UTC
+v3.21.0+ge0878d4
+==> Linting helm/guestbook
+[INFO] Chart.yaml: icon is recommended
+
+1 chart(s) linted, 0 chart(s) failed
+10
+rendered manifests parse OK
+
+### install
+NAME: demo
+LAST DEPLOYED: Mon Nov 23 03:37:01 2026
+NAMESPACE: guestbook-helm
+STATUS: deployed
+REVISION: 1
+TEST SUITE: None
+NAME	NAMESPACE     	REVISION	UPDATED                                	STATUS  	CHART          	APP VERSION
+demo	guestbook-helm	1       	2026-11-23 03:37:01.326214246 +0700 WIB	deployed	guestbook-1.0.0	v1         
+NAME                            READY   STATUS    RESTARTS   AGE   IP              NODE                                N
+pod/demo-db-0                   1/1     Running   0          32s   192.168.3.25    workload01-md-0-xbc6q-885gv-tsdmm   <
+pod/demo-web-6666dcbf4f-4n6br   1/1     Running   0          32s   192.168.3.201   workload01-md-0-xbc6q-885gv-tsdmm   <
+pod/demo-web-6666dcbf4f-qjhkz   1/1     Running   0          32s   192.168.2.148   workload01-md-0-xbc6q-885gv-jfkwv   <
+pod/demo-web-6666dcbf4f-vsrnv   1/1     Running   0          32s   192.168.1.136   workload01-md-0-xbc6q-885gv-8m9jx   <
+
+NAME                                   STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STO
+persistentvolumeclaim/data-demo-db-0   Bound    pvc-415c7976-996e-4a09-a65e-c506d04d9997   5Gi        RWO            nut
+
+NAME                                 CLASS               HOSTS                                 ADDRESS         PORTS    
+ingress.networking.k8s.io/demo-web   kommander-traefik   guestbook-helm.10.12.135.202.nip.io   10.12.135.202   80, 443  
+{'pod': 'demo-web-6666dcbf4f-qjhkz', 'version': 'v1', 'db': 'connected', 'count': 0}
+sign -> 303
+{'pod': 'demo-web-6666dcbf4f-vsrnv', 'version': 'v1', 'db': 'connected', 'count': 1}
+
+### upgrade: one value
+Release "demo" has been upgraded. Happy Helming!
+NAME: demo
+LAST DEPLOYED: Mon Nov 23 03:37:40 2026
+NAMESPACE: guestbook-helm
+{'pod': 'demo-web-6479cc4cc8-jtv9n', 'version': 'v2', 'db': 'connected', 'count': 1}
+REVISION	UPDATED                 	STATUS    	CHART          	APP VERSION	DESCRIPTION     
+1       	Mon Nov 23 03:37:01 2026	superseded	guestbook-1.0.0	v1         	Install complete
+2       	Mon Nov 23 03:37:40 2026	deployed  	guestbook-1.0.0	v1         	Upgrade complete
+
+### rollback
+Rollback was a success! Happy Helming!
+{'pod': 'demo-web-6666dcbf4f-gk7qw', 'version': 'v1', 'db': 'connected', 'count': 1}
+REVISION	UPDATED                 	STATUS    	CHART          	APP VERSION	DESCRIPTION     
+1       	Mon Nov 23 03:37:01 2026	superseded	guestbook-1.0.0	v1         	Install complete
+2       	Mon Nov 23 03:37:40 2026	superseded	guestbook-1.0.0	v1         	Upgrade complete
+3       	Mon Nov 23 03:38:39 2026	deployed  	guestbook-1.0.0	v1         	Rollback to 1   
+
+### uninstall keeps the PVC
+release "demo" uninstalled
+data-demo-db-0   Bound   pvc-415c7976-996e-4a09-a65e-c506d04d9997   5Gi   RWO   nutanix-volume   <unset>   2m36s
+namespace "guestbook-helm" deleted
+PVs left for guestbook-helm: 1

@@ -1,0 +1,32 @@
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: guestbook-mesh
+  namespace: guestbook
+spec:
+  selector:
+    istio: istio-helm-ingressgateway
+  servers:
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - guestbook.10.12.135.167.nip.io
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: web
+  namespace: guestbook
+spec:
+  hosts:
+    - guestbook.10.12.135.167.nip.io
+  gateways:
+    - guestbook-mesh
+  http:
+    - route:
+        - destination:
+            host: web
+            port:
+              number: 80

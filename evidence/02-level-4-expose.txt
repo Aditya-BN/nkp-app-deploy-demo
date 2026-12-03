@@ -1,0 +1,121 @@
+run start 2026-11-22 20:15:13 UTC
+
+### A. NodePort
+service/web-nodeport created
+10.12.135.126:30080 -> 200
+10.12.135.180:30080 -> 200
+10.12.135.229:30080 -> 200
+10.12.135.152:30080 -> 200
+   pod=web-9dbd86c8-rdzkt db=connected count=1
+
+### B. LoadBalancer against the full pool (safety test)
+service/web-lb created
+no IP assigned after 8s (expected)
+NAME     TYPE           CLUSTER-IP      EXTERNAL-IP   PORT(S)        AGE
+web-lb   LoadBalancer   10.109.34.191   <pending>     80:32695/TCP   10s
+TYPE      REASON             FROM                 MSG
+Warning   AllocationFailed   metallb-controller   Failed to allocate IP for "guestbook/web-lb": ["<nil>"] is not allowed in config
+service "web-lb" deleted from guestbook namespace
+
+### C. Ingress via NKP Traefik + cert-manager TLS
+ingress.networking.k8s.io/web-traefik created
+certificate.cert-manager.io/guestbook-tls condition met
+NAME          CLASS               HOSTS                            ADDRESS         PORTS     AGE
+web-traefik   kommander-traefik   guestbook.10.12.135.202.nip.io   10.12.135.202   80, 443   4s
+http://guestbook.10.12.135.202.nip.io -> 301 redirect=https://guestbook.10.12.135.202.nip.io/
+https://guestbook.10.12.135.202.nip.io -> 200
+   pod=web-9dbd86c8-rdzkt db=connected count=1
+subject=
+issuer=CN=kommander-ca
+notBefore=Nov 22 20:15:27 2026 GMT
+notAfter=Feb 20 20:15:27 2027 GMT
+X509v3 Subject Alternative Name: critical
+    DNS:guestbook.10.12.135.202.nip.io
+
+### D. Ingress via ingress-nginx
+ingress.networking.k8s.io/web-nginx created
+NAME        CLASS   HOSTS                            ADDRESS   PORTS   AGE
+web-nginx   nginx   guestbook.10.12.135.205.nip.io             80      8s
+http://guestbook.10.12.135.205.nip.io -> 200
+   pod=web-9dbd86c8-rdzkt db=connected count=1
+
+### E. Gateway API via Traefik
+certificate.cert-manager.io/guestbook-gw created
+gateway.gateway.networking.k8s.io/guestbook created
+httproute.gateway.networking.k8s.io/web created
+certificate.cert-manager.io/guestbook-gw condition met
+error: timed out waiting for the condition on gateways/guestbook
+NAME                                          CLASS     ADDRESS   PROGRAMMED   AGE
+gateway.gateway.networking.k8s.io/guestbook   traefik             Unknown      61s
+
+NAME                                      HOSTNAMES                               AGE
+httproute.gateway.networking.k8s.io/web   ["guestbook-gw.10.12.135.202.nip.io"]   61s
+error: error executing jsonpath "{range .status.parents[0].conditions[*]}{.type}={.status} {.reason}{\"\\n\"}{end}": Error executing template: array index out of bounds: index 0, length 0. Printing more information for debugging the template:
+	template was:
+		{range .status.parents[0].conditions[*]}{.type}={.status} {.reason}{"\n"}{end}
+	object given to jsonpath engine was:
+		map[string]interface {}{"apiVersion":"gateway.networking.k8s.io/v1", "kind":"HTTPRoute", "metadata":map[string]interface {}{"annotations":map[string]interface {}{"kubectl.kubernetes.io/last-applied-configuration":"{\"apiVersion\":\"gateway.networking.k8s.io/v1\",\"kind\":\"HTTPRoute\",\"metadata\":{\"annotations\":{},\"name\":\"web\",\"namespace\":\"guestbook\"},\"spec\":{\"hostnames\":[\"guestbook-gw.10.12.135.202.nip.io\"],\"parentRefs\":[{\"name\":\"guestbook\"}],\"rules\":[{\"backendRefs\":[{\"name\":\"web\",\"port\":80}]}]}}\n"}, "creationTimestamp":"2026-11-22T20:15:40Z", "generation":1, "managedFields":[]interface {}{map[string]interface {}{"apiVersion":"gateway.networking.k8s.io/v1", "fieldsType":"FieldsV1", "fieldsV1":map[string]interface {}{"f:metadata":map[string]interface {}{"f:annotations":map[string]interface {}{".":map[string]interface {}{}, "f:kubectl.kubernetes.io/last-applied-configuration":map[string]interface {}{}}}, "f:spec":map[string]interface {}{".":map[string]interface {}{}, "f:hostnames":map[string]interface {}{}, "f:parentRefs":map[string]interface {}{}, "f:rules":map[string]interface {}{}}}, "manager":"kubectl-client-side-apply", "operation":"Update", "time":"2026-11-22T20:15:40Z"}, map[string]interface {}{"apiVersion":"gateway.networking.k8s.io/v1", "fieldsType":"FieldsV1", "fieldsV1":map[string]interface {}{"f:status":map[string]interface {}{".":map[string]interface {}{}, "f:parents":map[string]interface {}{}}}, "manager":"pilot-discovery", "operation":"Update", "subresource":"status", "time":"2026-11-22T20:15:40Z"}}, "name":"web", "namespace":"guestbook", "resourceVersion":"166694418", "uid":"0209fef4-bc50-49b2-acc1-c18e50d99cea"}, "spec":map[string]interface {}{"hostnames":[]interface {}{"guestbook-gw.10.12.135.202.nip.io"}, "parentRefs":[]interface {}{map[string]interface {}{"group":"gateway.networking.k8s.io", "kind":"Gateway", "name":"guestbook"}}, "rules":[]interface {}{map[string]interface {}{"backendRefs":[]interface {}{map[string]interface {}{"group":"", "kind":"Service", "name":"web", "port":80, "weight":1}}, "matches":[]interface {}{map[string]interface {}{"path":map[string]interface {}{"type":"PathPrefix", "value":"/"}}}}}}, "status":map[string]interface {}{"parents":[]interface {}{}}}
+
+
+https://guestbook-gw.10.12.135.202.nip.io -> 404
+   non-JSON response
+
+### F. Istio gateway
+gateway.networking.istio.io/guestbook-mesh created
+virtualservice.networking.istio.io/web created
+http://guestbook.10.12.135.167.nip.io (LB IP) -> 200
+   pod=web-9dbd86c8-rdzkt db=connected count=1
+NodePort 30563 with Host header -> 200
+
+### G. Load spread through Traefik (20 requests)
+     10 web-9dbd86c8-d6wd6
+     10 web-9dbd86c8-rdzkt
+
+### Platform still healthy
+http://10.12.135.202 -> 301
+http://10.12.135.205 -> 404
+crud-produk/crud-frontend-svc 10.12.135.165
+ilham/demo-wordpress 10.12.135.203
+ingress-nginx/ingress-nginx-controller 10.12.135.205
+istio-helm-gateway-ns/istio-helm-ingressgateway 10.12.135.167
+ntnx-system/ndk-intercom-service 10.12.135.204
+test-apps/de-apps-service 10.12.135.166
+workload01-n2lws-pj5hl/kommander-traefik 10.12.135.202
+NAME           TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)        AGE
+db             ClusterIP   10.111.249.163   <none>        5432/TCP       5m12s
+db-headless    ClusterIP   None             <none>        5432/TCP       4m30s
+web            ClusterIP   10.108.99.69     <none>        80/TCP         5m12s
+web-nodeport   NodePort    10.99.144.38     <none>        80:30080/TCP   101s
+
+### E2. Traefik Gateway result: stayed 'Waiting for controller' (Accepted=Unknown, Programmed=Unknown); objects removed
+### E3. Gateway API via Istio, reusing the existing gateway
+gateway.gateway.networking.k8s.io/guestbook created
+httproute.gateway.networking.k8s.io/web created
+LoadBalancer services in guestbook: []
+No resources found in guestbook namespace.
+error: timed out waiting for the condition on gateways/guestbook
+NAME        CLASS   ADDRESS   PROGRAMMED   AGE
+guestbook   istio             False        57s
+Accepted=True (Accepted)
+ResolvedRefs=True (ResolvedRefs)
+http://guestbook-gw.10.12.135.167.nip.io -> 404
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "/usr/lib64/python3.9/json/__init__.py", line 293, in load
+    return loads(fp.read(),
+  File "/usr/lib64/python3.9/json/__init__.py", line 346, in loads
+    return _default_decoder.decode(s)
+  File "/usr/lib64/python3.9/json/decoder.py", line 337, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+  File "/usr/lib64/python3.9/json/decoder.py", line 355, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+existing bookinfo through same gateway:
+200
+
+### E4. Istio Gateway API status before removal
+Accepted=True (Accepted): Resource accepted
+Programmed=False (AddressNotUsable): Failed to assign to any requested addresses: hostname "istio-helm-ingressgateway.istio-helm-gateway-ns.svc.cluster.local" not found in namespace "guestbook", but it was found in namespace(s) "istio-helm-gateway-ns"
+gateway.gateway.networking.k8s.io "guestbook" deleted from guestbook namespace
+httproute.gateway.networking.k8s.io "web" deleted from guestbook namespace
+Gateway API: NOT WORKING on workload01 with either controller. Not retried.

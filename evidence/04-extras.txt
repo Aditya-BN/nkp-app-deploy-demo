@@ -1,0 +1,45 @@
+run start 2026-11-22 20:32:40 UTC
+
+### Snapshot and restore
+rows before snapshot: 3
+volumesnapshot.snapshot.storage.k8s.io/db-before-disaster created
+volumesnapshot.snapshot.storage.k8s.io/db-before-disaster condition met
+NAME                 READY   SIZE   CLASS
+db-before-disaster   true    5Gi    nutanix-snapshot-class
+--- disaster: delete all rows
+DELETE 3
+rows after disaster: 0
+persistentvolumeclaim/db-restored created
+pod/db-restored created
+pod/db-restored condition met
+restored volume ready in 29s
+NAME          STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS     VOLUMEATTRIBUTESCLASS   AGE
+db-restored   Bound    pvc-f0d94c59-bbf4-417d-90bf-b418b92c118c   5Gi        RWO            nutanix-volume   <unset>                 29s
+rows in restored copy: 3
+--- copy rows back into production db
+(1 row)
+
+rows after restore: 3
+Survivor-Level3, Before-DB-Kill, Saved-By-Snapshot
+app sees 3 ['Saved-By-Snapshot', 'Before-DB-Kill', 'Survivor-Level3']
+--- remove restore objects; snapshot class retains by default, so switch this snapshot to Delete first
+pod "db-restored" deleted from guestbook namespace
+persistentvolumeclaim "db-restored" deleted from guestbook namespace
+content: snapcontent-09d31086-200b-40ad-805f-f82bfd8f7a1d
+volumesnapshotcontent.snapshot.storage.k8s.io/snapcontent-09d31086-200b-40ad-805f-f82bfd8f7a1d patched
+volumesnapshot.snapshot.storage.k8s.io "db-before-disaster" deleted from guestbook namespace
+leftover content objects: 0
+
+### Istio canary 80/20
+deployment.apps/web-canary created
+service/web-canary created
+virtualservice.networking.istio.io/web configured
+deployment "web-canary" successfully rolled out
+    158 v1 connected
+     42 v2-canary connected
+--- rollback canary: one apply
+gateway.networking.istio.io/guestbook-mesh unchanged
+virtualservice.networking.istio.io/web configured
+     40 v1
+deployment.apps "web-canary" deleted from guestbook namespace
+service "web-canary" deleted from guestbook namespace

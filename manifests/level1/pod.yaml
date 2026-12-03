@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: db-naked
+  namespace: guestbook
+  labels:
+    app: db-naked
+spec:
+  containers:
+    - name: postgres
+      image: postgres:17.7-alpine
+      env:
+        - name: POSTGRES_PASSWORD
+          value: demo-only
+      ports:
+        - containerPort: 5432

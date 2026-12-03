@@ -1,0 +1,17 @@
+# Everything that changes between environments lives in this file.
+web:
+  replicas: 3
+  image: python:3.13.18-alpine
+  version: v1
+  color: "#7855FA"
+
+db:
+  image: postgres:17.7-alpine
+  storageClass: nutanix-volume
+  storageSize: 5Gi
+
+ingress:
+  enabled: true
+  className: kommander-traefik
+  host: guestbook-helm.10.12.135.202.nip.io
+  clusterIssuer: kommander-ca
