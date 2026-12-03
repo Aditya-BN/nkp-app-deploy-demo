@@ -22,11 +22,8 @@ app/          application, schema, production Dockerfile
 manifests/    YAML by level (level1 to level5-production, extras)
 helm/         the same app as a Helm chart
 evidence/     raw test output, including failed first attempts
-DOCS/         deliverables; DOCS/src holds the sources and build scripts
 ```
 
-Edit YAML in `DOCS/src/annotated.txt`, then run `python3 DOCS/src/split_manifests.py`. That file is the
-single source for both the manifests and the line-by-line tables.
 
 ## Real vs staged
 
